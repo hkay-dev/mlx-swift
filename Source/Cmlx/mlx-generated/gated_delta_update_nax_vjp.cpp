@@ -7,6 +7,66 @@ const char* gated_delta_update_nax_vjp() {
 // Auto generated source for mlx/backend/metal/kernels/gated_delta_update_nax_vjp.h
 
 ///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsBase.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsBase.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsTraits.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsTraits.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsTypes.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsTypes.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsUtility.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsUtility.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsConvolution2dImpl.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsConvolution2dImpl.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsConvolution2d.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsConvolution2d.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsAvailability.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsAvailability.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsMatMul2dImpl.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/__impl/MPPTensorOpsMatMul2dImpl.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MPPTensorOpsMatMul2d.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// Contents from "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h"
+///////////////////////////////////////////////////////////////////////////////
+
+#line 1 "/Applications/Xcode-beta.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk/System/Library/Frameworks/MetalPerformancePrimitives.framework/Headers/MetalPerformancePrimitives.h"
+
+///////////////////////////////////////////////////////////////////////////////
 // Contents from "mlx/backend/metal/kernels/steel/defines.h"
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -2138,8 +2198,8 @@ template <typename InT, int Dk, int Dv, int Hk, int Hv, int C, int Ckpt>
     const device InT* q [[buffer(0)]], // [B, T, Hk, Dk]
     const device InT* k [[buffer(1)]], // [B, T, Hk, Dk]
     const device InT* v [[buffer(2)]], // [B, T, Hv, Dv]
-    const device InT* g [[buffer(3)]], // [B, T, Hv]
-    const device InT* beta [[buffer(4)]], // [B, T, Hv]
+    const device float* g [[buffer(3)]], // [B, T, Hv]
+    const device float* beta [[buffer(4)]], // [B, T, Hv]
     const device InT* cot_o [[buffer(5)]], // [B, T, Hv, Dv]
     const device float* cot_h [[buffer(6)]], // [B, Hv, Dv, Dk]
     const device float* state_cache [[buffer(7)]], // [B, Hv, n_ckpt, Dv, Dk]
@@ -2718,8 +2778,8 @@ template <typename InT, int Dk, int Dv, int Hk, int Hv, int C>
     const device InT* q [[buffer(0)]], // [B, T, Hk, Dk]
     const device InT* k [[buffer(1)]], // [B, T, Hk, Dk]
     const device InT* v [[buffer(2)]], // [B, T, Hv, Dv]
-    const device InT* g [[buffer(3)]], // [B, T, Hv]
-    const device InT* beta [[buffer(4)]], // [B, T, Hv]
+    const device float* g [[buffer(3)]], // [B, T, Hv]
+    const device float* beta [[buffer(4)]], // [B, T, Hv]
     const device InT* cot_o [[buffer(5)]], // [B, T, Hv, Dv]
     const device float* cot_h [[buffer(6)]], // [B, Hv, Dv, Dk]
     const device float* state_cache [[buffer(7)]], // [B, Hv, n_chunks, Dv, Dk]
@@ -3245,8 +3305,8 @@ template <typename InT, int Dk, int Dv, int Hk, int Hv, int C>
     const device InT* q [[buffer(0)]], // [B, T, Hk, Dk]
     const device InT* k [[buffer(1)]], // [B, T, Hk, Dk]
     const device InT* v [[buffer(2)]], // [B, T, Hv, Dv]
-    const device InT* g [[buffer(3)]], // [B, T, Hv]
-    const device InT* beta [[buffer(4)]], // [B, T, Hv]
+    const device float* g [[buffer(3)]], // [B, T, Hv]
+    const device float* beta [[buffer(4)]], // [B, T, Hv]
     const device InT* cot_o [[buffer(5)]], // [B, T, Hv, Dv]
     const device float* cot_h [[buffer(6)]], // [B, Hv, Dv, Dk]
     const device float* state_cache [[buffer(7)]], // [B, Hv, n_chunks, Dv, Dk]
@@ -3777,7 +3837,7 @@ template <typename InT, int Dk, int Dv, int Hk, int Hv, int C>
 // The kernel computes the gradient with respect to the log.
 template <typename InT, int C>
 [[kernel]] void gated_delta_dgamma_to_dg(
-    const device InT* g [[buffer(0)]],
+    const device float* g [[buffer(0)]],
     device float* dg [[buffer(1)]], // in: dL/dgamma, out: dL/dg
     constant int& T [[buffer(2)]],
     constant int& Hv [[buffer(3)]],
