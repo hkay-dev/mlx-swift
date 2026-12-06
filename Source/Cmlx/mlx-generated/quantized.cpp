@@ -1943,7 +1943,7 @@ template <typename T, int group_size, int bits, int WK, int BN, int TM>
     uint simd_gid [[simdgroup_index_in_threadgroup]],
     uint simd_lid [[thread_index_in_simdgroup]]) {
   static_assert(BN % 8 == 0, "BN should be divisible by 8");
-  static_assert(TM == 1 || TM == 2, "qmv_mma takes at most 16 rows");
+  static_assert(TM >= 1 && TM <= 4, "qmv_mma takes at most 32 rows");
   static_assert(
       (bits >= 2 && bits <= 8 && bits != 7) &&
           (group_size == 32 || group_size == 64 || group_size == 128),
@@ -2023,6 +2023,11 @@ template <typename T, int group_size, int bits, int WK, int BN, int TM>
           ws[t][l] = v.x;
           ws[t][l + 1] = v.y;
         }
+      } else if constexpr (words == 3) {
+        const packed_uint3 v = *(const device packed_uint3*)wt;
+        ws[t][0] = v.x;
+        ws[t][1] = v.y;
+        ws[t][2] = v.z;
       } else {
         STEEL_PRAGMA_UNROLL
         for (short l = 0; l < words; l++) {
@@ -2037,63 +2042,54 @@ template <typename T, int group_size, int bits, int WK, int BN, int TM>
 
     STEEL_PRAGMA_UNROLL
     for (short g = 0; g < 4; g++) {
-      frag_t b[4][TM];
-      STEEL_PRAGMA_UNROLL
-      for (short i = 0; i < 4; i++) {
-        const short f = 4 * g + i;
+      uint q_all[TN][2];
+      if constexpr (bits != 4 && bits != 8) {
         STEEL_PRAGMA_UNROLL
-        for (short mt = 0; mt < TM; mt++) {
-          b[i][mt] = frag_t(
-              float(xs[mt][0][f / 8][f % 8]), float(xs[mt][1][f / 8][f % 8]));
-        }
-      }
-      STEEL_PRAGMA_UNROLL
-      for (short t = 0; t < TN; t++) {
-        // p[i] holds weights 4g+i and 16+4g+i of the lane. With 0x6400 set
-        // each half reads as 1024 + q, and taking 1024 off again is exact.
-        uint p[4];
-        if constexpr (bits == 4) {
-          const uint lo = ws[t][g / 2];
-          const uint hi = ws[t][2 + g / 2];
-          const uint q = (g % 2) == 0 ? (lo & 0xffff) | (hi << 16)
-                                      : (lo >> 16) | (hi & 0xffff0000);
-          STEEL_PRAGMA_UNROLL
-          for (short i = 0; i < 4; i++) {
-            p[i] = (q >> (4 * i)) & 0x000f000f;
-          }
-        } else if constexpr (bits == 8) {
-          STEEL_PRAGMA_UNROLL
-          for (short i = 0; i < 4; i++) {
-            p[i] = ((ws[t][g] >> (8 * i)) & 0xff) |
-                (((ws[t][4 + g] >> (8 * i)) & 0xff) << 16);
-          }
-        } else {
-          // Values 4g to 4g+3 and 16+4g to 16+4g+3, which can span two words
-          uint q[2];
+        for (short t = 0; t < TN; t++) {
           STEEL_PRAGMA_UNROLL
           for (short h = 0; h < 2; h++) {
             const short bit = (16 * h + 4 * g) * bits;
             const short word = bit / 32;
             const short shift = bit % 32;
-            q[h] = ws[t][word] >> shift;
+            q_all[t][h] = ws[t][word] >> shift;
             if (shift + 4 * bits > 32) {
-              q[h] |= ws[t][word + 1] << (32 - shift);
+              q_all[t][h] |= ws[t][word + 1] << (32 - shift);
             }
           }
-          STEEL_PRAGMA_UNROLL
-          for (short i = 0; i < 4; i++) {
-            p[i] = ((q[0] >> (bits * i)) & mask) |
-                (((q[1] >> (bits * i)) & mask) << 16);
-          }
+        }
+      }
+      STEEL_PRAGMA_UNROLL
+      for (short i = 0; i < 4; i++) {
+        const short f = 4 * g + i;
+        frag_t b[TM];
+        STEEL_PRAGMA_UNROLL
+        for (short mt = 0; mt < TM; mt++) {
+          b[mt] = frag_t(
+              float(xs[mt][0][f / 8][f % 8]), float(xs[mt][1][f / 8][f % 8]));
         }
         STEEL_PRAGMA_UNROLL
-        for (short i = 0; i < 4; i++) {
-          const half2 v = as_type<half2>(p[i] | 0x64006400) - half2(1024.0h);
+        for (short t = 0; t < TN; t++) {
+          uint pi;
+          if constexpr (bits == 4) {
+            const uint lo = ws[t][g / 2];
+            const uint hi = ws[t][2 + g / 2];
+            const uint q = (g % 2) == 0 ? (lo & 0xffff) | (hi << 16)
+                                        : (lo >> 16) | (hi & 0xffff0000);
+            pi = (q >> (4 * i)) & 0x000f000f;
+          } else if constexpr (bits == 8) {
+            pi = ((ws[t][g] >> (8 * i)) & 0xff) |
+                (((ws[t][4 + g] >> (8 * i)) & 0xff) << 16);
+          } else {
+            pi = ((q_all[t][0] >> (bits * i)) & mask) |
+                (((q_all[t][1] >> (bits * i)) & mask) << 16);
+          }
+          const half2 v = as_type<half2>(pi | 0x64006400) - half2(1024.0h);
           frag_t a(
-              fma(float(v.x), sc[t], bs[t]), fma(float(v.y), sc[t], bs[t]));
+              fma(float(v.x), sc[t], bs[t]),
+              fma(float(v.y), sc[t], bs[t]));
           STEEL_PRAGMA_UNROLL
           for (short mt = 0; mt < TM; mt++) {
-            Frag::mma(C[t][mt], a, b[i][mt], C[t][mt]);
+            Frag::mma(C[t][mt], a, b[mt], C[t][mt]);
           }
         }
       }

@@ -77,6 +77,7 @@ let noMetalCmlxExcludes = [
     "mlx/mlx/backend/metal/normalization.cpp",
     "mlx/mlx/backend/metal/primitives.cpp",
     "mlx/mlx/backend/metal/quantized.cpp",
+    "mlx-overrides/quantized.cpp",
     "mlx/mlx/backend/metal/reduce.cpp",
     "mlx/mlx/backend/metal/resident.cpp",
     "mlx/mlx/backend/metal/rope.cpp",
@@ -317,6 +318,8 @@ let cmlx = Target.target(
         // see PrepareMetalShaders -- don't build the kernels in place
         "mlx/mlx/backend/metal/kernels",
         "mlx/mlx/backend/metal/nojit_kernels.cpp",
+        // overridden by mlx-overrides/quantized.cpp for M4 affine_qmv_mma TM=3
+        "mlx/mlx/backend/metal/quantized.cpp",
 
         // distributed backends: enable ring, disable MPI + NCCL.  JACCL is
         // built through mlx-conditional on macOS, so its sources are excluded here.
