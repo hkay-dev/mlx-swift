@@ -725,15 +725,14 @@ void qmv_mma(
     if (!affine && (d.get_architecture_gen() >= 15)) {
       wk = 8;
     } else if (
-        affine && (d.get_architecture_gen() >= 15) && (tm == 3) &&
+        affine && (d.get_architecture_gen() >= 15) && (tm >= 3) &&
         (N <= 2048) && (K >= 8192)) {
       wk = 8;
     }
     // Below gen 15, affine with one row tile is faster at 32 columns (M2 Pro).
-    // On gen 15+ TM>=3 wide-N projections (lm_head), 32 columns beats 16.
-    if (affine && (N % 32 == 0) &&
-        (((d.get_architecture_gen() < 15) && (tm == 1)) ||
-         ((d.get_architecture_gen() >= 15) && (tm >= 3) && (N >= 32768)))) {
+    // On gen 15+ (M4), TM=1 wide-N (lm_head) favors bn=32 while TM>=2 favors bn=16.
+    if (affine && (N % 32 == 0) && (tm == 1) &&
+        ((d.get_architecture_gen() < 15) || (N >= 32768))) {
       bn = 32;
     }
   }
