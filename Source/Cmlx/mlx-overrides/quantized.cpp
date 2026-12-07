@@ -1317,6 +1317,12 @@ void qmm(
   compute_encoder.dispatch_threadgroups(grid_dims, group_dims);
 }
 
+static int env_int_or(const char* name, int fallback) {
+  const char* v = std::getenv(name);
+  if (!v || !*v) return fallback;
+  return std::atoi(v);
+}
+
 bool use_qmm_nax_splitk(const array& x, int M, int N, int K, int group_size) {
   // Use split-k for transposed weights with aligned N and K.
   if (!metal::is_nax_available() ||
@@ -1324,10 +1330,12 @@ bool use_qmm_nax_splitk(const array& x, int M, int N, int K, int group_size) {
        (K % 64 != 0) || (K % group_size != 0))) {
     return false;
   }
-  // A two-way K split must fit within the GPU's threadgroup budget (512 on 32+ core Max GPUs).
+  static int budget_override = env_int_or("MLX_NAX_SPLITK_BUDGET", -1);
+  if (budget_override == 0) return false;
+  // A two-way K split must fit within the GPU's threadgroup budget.
   int bm = (M <= 32) ? 32 : 64;
   int tiles = (N / 64) * ceildiv(M, bm);
-  int max_budget = (metal::gpu_core_count() >= 32) ? 512 : 256;
+  int max_budget = budget_override > 0 ? budget_override : ((metal::gpu_core_count() >= 32) ? 256 : 256);
   return (tiles * 2 <= max_budget) && (K % (2 * std::max(64, group_size)) == 0);
 }
 
@@ -1336,14 +1344,18 @@ int qmm_nax_k_partitions(int M, int N, int K, int group_size) {
   int tiles = (N / 64) * ceildiv(M, 64);
   int k_align = std::max(64, group_size);
   int cores = metal::gpu_core_count();
+  static int budget_override = env_int_or("MLX_NAX_SPLITK_BUDGET", -1);
+  static int max_split_override = env_int_or("MLX_NAX_MAX_SPLIT", -1);
   int max_tgs = 256; // fallback
-  if (cores >= 32) {
+  if (budget_override > 0) {
+    max_tgs = budget_override;
+  } else if (cores >= 32) {
     max_tgs = std::min(512, 12 * cores * std::max(K, 2048) / 2048);
   } else if (cores > 0) {
     // About 6 threadgroups per GPU core, more for long K, at most 256.
     max_tgs = std::min(256, 6 * cores * std::max(K, 2048) / 2048);
   }
-  int max_split = (cores >= 32 && K >= 4096) ? 8 : 4;
+  int max_split = max_split_override > 0 ? max_split_override : ((cores >= 32 && K >= 4096) ? 8 : 4);
   int split_k = 1;
   // Double up to max_split while the grid stays within max_tgs threadgroups and every
   // partition keeps at least 256 columns.
@@ -1506,6 +1518,12 @@ void qmm_splitk(
   if (use_qmm_nax_splitk(x, M, N, K, group_size)) {
     return qmm_splitk_nax(
         x, w, scales, biases, out, group_size, bits, M, N, K, d, s, mode);
+  }
+  // On NAX GPUs, never fall through to non-NAX qmm_t_splitk; run qmm -> qmm_nax directly.
+  if (metal::is_nax_available() && (K % 64 == 0) &&
+      (env::enable_tf32() || x.dtype() != float32)) {
+    return qmm(
+        x, w, scales, biases, std::nullopt, out, true, group_size, bits, M, N, K, d, s, mode);
   }
 
   // Choose split_k to target ~512 threadgroups
@@ -2228,11 +2246,12 @@ void dispatch_qmm_t(
 
   // For few rows use qmv_mma when N/K is large enough.
   // On non-NAX gen-15+ (M4), register-opt TM=3/4 affine_qmv_mma beats tiled qmm through M=32.
+  static int nax_qmv_override = env_int_or("MLX_NAX_QMV_MAX", -1);
   int max_qmv_mma_rows =
       (!metal::is_nax_available() && qmode == QuantizationMode::Affine &&
        d.get_architecture_gen() >= 15)
           ? 32
-          : 16;
+          : (metal::is_nax_available() && nax_qmv_override >= 0 ? nax_qmv_override : 16);
   if (non_batched && (M <= max_qmv_mma_rows) &&
       use_qmv_mma(x, w, scales, qmode, group_size, bits, M, N, K, d)) {
     qmv_mma(x, w, scales, biases, out, group_size, bits, M, N, K, d, s, mode);
