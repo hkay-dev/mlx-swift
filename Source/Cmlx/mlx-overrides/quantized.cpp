@@ -1324,25 +1324,30 @@ bool use_qmm_nax_splitk(const array& x, int M, int N, int K, int group_size) {
        (K % 64 != 0) || (K % group_size != 0))) {
     return false;
   }
-  // A two-way K split must fit within 256 threadgroups.
+  // A two-way K split must fit within the GPU's threadgroup budget (512 on 32+ core Max GPUs).
   int bm = (M <= 32) ? 32 : 64;
   int tiles = (N / 64) * ceildiv(M, bm);
-  return (tiles * 2 <= 256) && (K % (2 * std::max(64, group_size)) == 0);
+  int max_budget = (metal::gpu_core_count() >= 32) ? 512 : 256;
+  return (tiles * 2 <= max_budget) && (K % (2 * std::max(64, group_size)) == 0);
 }
 
 // K partitions for the NAX split-K launch over 64 x 64 output tiles.
 int qmm_nax_k_partitions(int M, int N, int K, int group_size) {
   int tiles = (N / 64) * ceildiv(M, 64);
   int k_align = std::max(64, group_size);
+  int cores = metal::gpu_core_count();
   int max_tgs = 256; // fallback
-  if (int cores = metal::gpu_core_count(); cores > 0) {
+  if (cores >= 32) {
+    max_tgs = std::min(512, 12 * cores * std::max(K, 2048) / 2048);
+  } else if (cores > 0) {
     // About 6 threadgroups per GPU core, more for long K, at most 256.
     max_tgs = std::min(256, 6 * cores * std::max(K, 2048) / 2048);
   }
+  int max_split = (cores >= 32 && K >= 4096) ? 8 : 4;
   int split_k = 1;
-  // Double up to 4 while the grid stays within max_tgs threadgroups and every
+  // Double up to max_split while the grid stays within max_tgs threadgroups and every
   // partition keeps at least 256 columns.
-  while ((split_k < 4) && (tiles * split_k * 2 <= max_tgs) &&
+  while ((split_k < max_split) && (tiles * split_k * 2 <= max_tgs) &&
          (K % (split_k * 2 * k_align) == 0) && (K / (split_k * 2) >= 256)) {
     split_k *= 2;
   }

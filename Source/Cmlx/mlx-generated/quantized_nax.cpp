@@ -2223,6 +2223,20 @@ template <typename T, int group_size, int bits, int WK = 8, int BN = 32>
             ws[t][r][l + 2] = v.z;
             ws[t][r][l + 3] = v.w;
           }
+        } else if constexpr (words == 6) {
+          const uint4 v0 = *(const device uint4*)(wt);
+          const uint2 v1 = *(const device uint2*)(wt + 4);
+          ws[t][r][0] = v0.x;
+          ws[t][r][1] = v0.y;
+          ws[t][r][2] = v0.z;
+          ws[t][r][3] = v0.w;
+          ws[t][r][4] = v1.x;
+          ws[t][r][5] = v1.y;
+        } else if constexpr (words == 3) {
+          const packed_uint3 v = *(const device packed_uint3*)(wt);
+          ws[t][r][0] = v.x;
+          ws[t][r][1] = v.y;
+          ws[t][r][2] = v.z;
         } else {
           STEEL_PRAGMA_UNROLL
           for (short l = 0; l < words; l++) {
